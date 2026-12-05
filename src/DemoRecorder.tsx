@@ -3,7 +3,7 @@ import { Circle, Download, Square } from 'lucide-react';
 
 const durationSeconds = 90;
 
-export default function DemoRecorder() {
+export default function DemoRecorder({ onRecordingStarted }: { onRecordingStarted: () => () => void }) {
   const [phase, setPhase] = useState<'idle' | 'choosing' | 'recording' | 'saving'>('idle');
   const [remaining, setRemaining] = useState(durationSeconds);
   const [error, setError] = useState('');
@@ -45,6 +45,7 @@ export default function DemoRecorder() {
       let timeout: number;
       let interval: number;
       let failed = false;
+      let stopPlayback: (() => void) | undefined;
       const close = () => {
         window.clearTimeout(timeout);
         window.clearInterval(interval);
@@ -52,6 +53,8 @@ export default function DemoRecorder() {
         stopCapture.current = undefined;
         cleanupCapture.current = undefined;
         releaseStream();
+        stopPlayback?.();
+        stopPlayback = undefined;
       };
       const stop = () => {
         if (recorder.state === 'inactive') return;
@@ -109,6 +112,7 @@ export default function DemoRecorder() {
       stopCapture.current = stop;
       setRemaining(durationSeconds);
       setPhase('recording');
+      stopPlayback = onRecordingStarted();
     } catch (failure) {
       if (cleanupCapture.current) cleanupCapture.current();
       else stream?.getTracks().forEach((track) => track.stop());
@@ -128,7 +132,7 @@ export default function DemoRecorder() {
       <button type="button" className={'button record-button' + (recording ? ' recording' : '')}
         disabled={phase === 'choosing' || phase === 'saving'}
         onClick={recording ? () => stopCapture.current?.() : start}
-        title="Choose the CityHall tab to record up to 90 seconds of video">
+        title="Choose the CityHall tab to play and record the 90-second walkthrough">
         {recording ? <Square size={14} fill="currentColor" /> : <Circle size={14} />}
         {recording ? <>Stop recording <span className="mono">{countdown}</span></>
           : phase === 'choosing' ? 'Choose CityHall tab…'

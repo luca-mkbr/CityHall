@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Activity, ArrowRight, Building2, Check, CircleAlert, Code2, FileCode2, FlaskConical,
   Landmark, Layers3, MapPin, Play, Radio, Radar, RefreshCw, Search, ShieldCheck,
@@ -35,6 +35,13 @@ const demoSteps = [
   { title: 'Reach 100 MW', detail: 'At 100 MW, the July 2026 sound study mandate also applies.', sqFt: 80_001, powerMw: 100 },
   { title: 'Inspect the QA Gate', detail: 'See the boundary tests that check when each verdict changes.', sqFt: 80_001, powerMw: 100 },
 ];
+const recordingCues = [
+  { at: 10, target: 'demo-guide' },
+  { at: 22, target: 'demo-scorecard' },
+  { at: 46, target: 'demo-scorecard' },
+  { at: 66, target: 'demo-qa' },
+] as const;
+
 const number = new Intl.NumberFormat('en-US');
 
 const parcels = [
@@ -46,6 +53,10 @@ const parcels = [
 function parcelQuery(parcel: typeof parcels[number]) {
   return 'Can I build a ' + parcel.size + ' sq ft, ' + parcel.power + ' MW data center at ' + parcel.address + '?';
 }
+
+const recordedPrompt = parcelQuery({
+  ...parcels[0], size: number.format(demoParcel.sqFt), power: demoParcel.powerMw,
+});
 
 const controls = [
   { key: 'sqFt', label: 'Building size', unit: 'sq ft', min: 20_000, max: 250_000, edges: [80_000, 80_001] },
@@ -122,6 +133,10 @@ export default function App() {
   const [parcel, setParcel] = useState<AnalyzeParcelResponse>();
   const [liveScenario, setLiveScenario] = useState<FairfaxParcelContext>();
   const [demo, setDemo] = useState<{ step: number; scenario: FairfaxParcelContext }>();
+  const recordingCue = useRef<number | undefined>(undefined);
+  const [demoRecording, setDemoRecording] = useState(false);
+  const [recordedInput, setRecordedInput] = useState<string>();
+  const [sampleAnalysisPending, setSampleAnalysisPending] = useState(false);
   const [liveSpec, setSpec] = useState(bundledSpec);
   const [custom, setCustom] = useState<CompileLawResponse>();
   const [sync, setSync] = useState<Sync2026MigrationResponse>();
@@ -134,6 +149,21 @@ export default function App() {
   useEffect(() => {
     request<Health>('health').then(setHealth, setHealthError);
   }, []);
+
+  useEffect(() => {
+    if (!demo || recordingCue.current !== demo.step) return;
+    recordingCue.current = undefined;
+    const target = document.getElementById(recordingCues[demo.step].target);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+  }, [demo]);
+
+  useEffect(() => {
+    if (!demoRecording) return;
+    const field = document.getElementById('parcel-query');
+    field?.focus({ preventScroll: true });
+    document.getElementById('project-form')?.scrollIntoView({ block: 'start' });
+  }, [demoRecording]);
 
   async function perform(operation: Operation, task: () => Promise<void>) {
     setPending((current) => ({ ...current, [operation]: true }));
@@ -198,6 +228,41 @@ export default function App() {
     setTab(step === demoSteps.length - 1 ? 2 : 0);
   }
 
+  function playRecordedDemo() {
+    function activate(step: number) {
+      recordingCue.current = step;
+      showDemoStep(step);
+    }
+
+    setDemoRecording(true);
+    setDemo(undefined);
+    setView('Applicant');
+    setRecordedInput('');
+    let typed = 0;
+    const typing = window.setInterval(() => {
+      typed += 1;
+      setRecordedInput(recordedPrompt.slice(0, typed));
+      if (typed >= recordedPrompt.length) window.clearInterval(typing);
+    }, 48);
+    const submitCue = window.setTimeout(() => setSampleAnalysisPending(true), 7500);
+    const timers = recordingCues.map(({ at }, step) =>
+      window.setTimeout(() => {
+        setSampleAnalysisPending(false);
+        activate(step);
+      }, at * 1000),
+    );
+
+    return () => {
+      window.clearInterval(typing);
+      window.clearTimeout(submitCue);
+      timers.forEach((timer) => window.clearTimeout(timer));
+      setRecordedInput(undefined);
+      setSampleAnalysisPending(false);
+      recordingCue.current = undefined;
+      setDemoRecording(false);
+    };
+  }
+
   function updateScenario(field: typeof controls[number]['key'], value: number) {
     if (demo) {
       setDemo({ ...demo, scenario: { ...demo.scenario, [field]: value } });
@@ -227,10 +292,10 @@ export default function App() {
             </div>
           </div>
           <div className="header-actions">
-            <button className="button demo-button" disabled={busy} onClick={() => demo ? setDemo(undefined) : showDemoStep(0)}>
+            <button className="button demo-button" disabled={busy || demoRecording} onClick={() => demo ? setDemo(undefined) : showDemoStep(0)}>
               <Play size={15} /> {demo ? 'Exit demo' : 'Run demo scenario'}
             </button>
-            <DemoRecorder />
+            <DemoRecorder onRecordingStarted={playRecordedDemo} />
             <button className="button verify" disabled={busy || Boolean(demo)} onClick={verify}>
               <RefreshCw size={15} className={pending.sync ? 'spin' : ''} />
               {pending.sync ? 'Re-Verifying Ruleset…' : 'Re-Verify 2026 Ruleset (Live Gemini)'}
@@ -254,11 +319,11 @@ export default function App() {
         </div>
 
         {demo && (
-          <section className="card demo-guide" aria-label="Chantilly demo scenario">
+          <section id="demo-guide" className="card demo-guide" aria-label="Chantilly demo scenario">
             <div className="eyebrow"><Play size={13} /> CHANTILLY DEMO · SAMPLE INPUTS</div>
             <div className="demo-steps" role="group" aria-label="Demo steps">
               {demoSteps.map(({ title }, index) => (
-                <button className="button" key={title} aria-pressed={demo.step === index} onClick={() => showDemoStep(index)}>
+                <button className="button" key={title} disabled={demoRecording} aria-pressed={demo.step === index} onClick={() => showDemoStep(index)}>
                   {index + 1}. {title}
                 </button>
               ))}
@@ -291,15 +356,15 @@ export default function App() {
               </PaneHeading>
 
               <section className="card search-card">
-                <form onSubmit={analyze}>
+                <form id="project-form" onSubmit={analyze}>
                   <label className="card-title" htmlFor="parcel-query">Describe your project</label>
                   <div className="query-field">
                     <Search size={18} />
-                    <textarea id="parcel-query" rows={2} value={query} onChange={(event) => setQuery(event.target.value)}
-                      placeholder={parcelQuery(parcels[0])} required />
+                    <textarea id="parcel-query" rows={2} value={recordedInput ?? query} readOnly={demoRecording} onChange={(event) => setQuery(event.target.value)}
+                      placeholder={demoRecording ? undefined : parcelQuery(parcels[0])} required />
                   </div>
-                  <button type="submit" className="button primary analyze" disabled={busy}>
-                    {pending.analyze ? 'Analyzing Parcel…' : 'Analyze Parcel'} <ArrowRight size={16} />
+                  <button type="submit" className="button primary analyze" disabled={busy || demoRecording}>
+                    {sampleAnalysisPending ? 'Analyzing sample parcel…' : pending.analyze ? 'Analyzing Parcel…' : 'Analyze Parcel'} <ArrowRight size={16} />
                   </button>
                 </form>
                 {!demo && <Failure error={errors.analyze} />}
@@ -364,7 +429,7 @@ export default function App() {
                 ))}
               </section>
 
-              <section className="card scorecard">
+              <section id="demo-scorecard" className="card scorecard">
                 <div className="card-header"><h3><ShieldCheck size={17} /> Deterministic Compliance Scorecard</h3></div>
                 {scenario ? (
                   <>
@@ -445,7 +510,7 @@ export default function App() {
                   )}
                   {tab === 2 && (
                     <>
-                      <div className="stage-heading">
+                      <div id="demo-qa" className="stage-heading">
                         <h3>Boundary QA Gate</h3>
                         <button className="button terminal-button" onClick={verify} disabled={busy || Boolean(demo)}>
                           <RefreshCw size={14} className={pending.sync ? 'spin' : ''} />
