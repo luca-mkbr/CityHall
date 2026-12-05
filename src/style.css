@@ -18,6 +18,16 @@ button, textarea, input { font: inherit; }
 :focus-visible { outline: 2px solid #4a9b74; outline-offset: 3px; }
 .site-header { background: #fffefa; border-bottom: 1px solid var(--line); }
 .site-header.recording-header { position: sticky; top: 0; z-index: 10; }
+.recording-caption {
+  background: #173d32;
+  color: #fffefa;
+  padding: 9px 16px;
+  text-align: center;
+  font-size: clamp(15px, 1.45vw, 21px);
+  font-weight: 650;
+  line-height: 1.35;
+  text-wrap: balance;
+}
 .header-inner, .workspace { max-width: 1480px; margin: auto; padding-inline: clamp(16px, 4vw, 64px); }
 .header-inner { min-height: 83px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 12px; }
@@ -178,5 +188,5 @@ footer { display: flex; align-items: center; justify-content: center; gap: 6px; 
 .demo-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px; }
 .demo-steps button { background: #fffefa; color: #275640; border: 1px solid #d7e4d5; min-height: 32px; font-size: 12px; }
 .demo-steps button[aria-pressed=true] { background: #1c5f49; border-color: #1c5f49; color: white; }
-.demo-guide p { color: var(--muted); }
+.demo-guide .demo-explanation { color: #214d3a; font-size: 16px; font-weight: 650; }
 .demo-result { display: flex; flex-wrap: wrap; gap: 4px 13px; margin-top: 6px; color: #214d3a; font-size: 12px; }

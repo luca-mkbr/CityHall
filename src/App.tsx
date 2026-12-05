@@ -29,11 +29,13 @@ const demoParcel: FairfaxParcelContext = {
   nearestMetroName: 'Sample station',
 };
 
+const demoIntro = 'Enter a project to screen zoning and power thresholds.';
+const demoClosing = 'Screening complete. Review results before filing with Fairfax County.';
 const demoSteps = [
-  { title: 'Parcel baseline', detail: 'Start with an industrial site at 80,000 sq ft and 99 MW. It clears the illustrated rules.', sqFt: 80_000, powerMw: 99 },
-  { title: 'Add one square foot', detail: 'At 80,001 sq ft, the I-3 by-right size cap is exceeded and a special exception is required.', sqFt: 80_001, powerMw: 99 },
-  { title: 'Reach 100 MW', detail: 'At 100 MW, the July 2026 sound study mandate also applies.', sqFt: 80_001, powerMw: 100 },
-  { title: 'Inspect the QA Gate', detail: 'See the boundary tests that check when each verdict changes.', sqFt: 80_001, powerMw: 100 },
+  { title: 'Parcel baseline', detail: '80,000 sq ft and 99 MW clear the sample thresholds.', sqFt: 80_000, powerMw: 99 },
+  { title: 'Add one square foot', detail: '80,001 sq ft exceeds the I-3 cap. Special exception flagged.', sqFt: 80_001, powerMw: 99 },
+  { title: 'Reach 100 MW', detail: '100 MW flags Virginia sound assessment review. Sample IT load stands in for utility power.', sqFt: 80_001, powerMw: 100 },
+  { title: 'Inspect the QA Gate', detail: 'Boundary tests verify when each result changes.', sqFt: 80_001, powerMw: 100 },
 ];
 const recordingCues = [
   { at: 10, target: 'demo-guide' },
@@ -146,6 +148,7 @@ export default function App() {
   const [demo, setDemo] = useState<{ step: number; scenario: FairfaxParcelContext }>();
   const recordingCue = useRef<number | undefined>(undefined);
   const [demoRecording, setDemoRecording] = useState(false);
+  const [recordingClosing, setRecordingClosing] = useState(false);
   const [recordedInput, setRecordedInput] = useState<string>();
   const [sampleAnalysisPending, setSampleAnalysisPending] = useState(false);
   const [liveSpec, setSpec] = useState(bundledSpec);
@@ -254,6 +257,7 @@ export default function App() {
       if (typed >= recordedPrompt.length) window.clearInterval(typing);
     }, 36);
     const submitCue = window.setTimeout(() => setSampleAnalysisPending(true), 7500);
+    const closingCue = window.setTimeout(() => setRecordingClosing(true), 82000);
     const timers = recordingCues.map(({ at }, step) =>
       window.setTimeout(() => {
         setSampleAnalysisPending(false);
@@ -265,6 +269,8 @@ export default function App() {
       window.clearInterval(typing);
       window.clearTimeout(intro);
       window.clearTimeout(submitCue);
+      window.clearTimeout(closingCue);
+      setRecordingClosing(false);
       timers.forEach((timer) => window.clearTimeout(timer));
       setRecordedInput(undefined);
       setSampleAnalysisPending(false);
@@ -312,6 +318,11 @@ export default function App() {
             </button>
           </div>
         </div>
+        {demoRecording && (
+          <div className="recording-caption" aria-live="polite" aria-atomic="true">
+            {recordingClosing ? demoClosing : demo ? demoSteps[demo.step].detail : demoIntro}
+          </div>
+        )}
       </header>
 
       <main className="workspace">
@@ -330,7 +341,10 @@ export default function App() {
 
         {demo && (
           <section id="demo-guide" className="card demo-guide" aria-label="Chantilly demo scenario">
-            <div className="eyebrow"><Play size={13} /> CHANTILLY DEMO · SAMPLE INPUTS</div>
+            <div className="demo-guide-heading">
+              <div className="eyebrow"><Play size={13} /> CHANTILLY DEMO · SAMPLE INPUTS</div>
+              {!demoRecording && <button type="button" className="text-button" onClick={() => setDemo(undefined)}>Exit demo</button>}
+            </div>
             <div className="demo-steps" role="group" aria-label="Demo steps">
               {demoSteps.map(({ title }, index) => (
                 <button className="button" key={title} disabled={demoRecording} aria-pressed={demo.step === index} onClick={() => showDemoStep(index)}>
@@ -338,7 +352,10 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <p>{demoSteps[demo.step].detail}</p>
+            <p className="demo-explanation" aria-live="polite" aria-atomic="true">
+              {demoSteps[demo.step].detail}
+              {demo.step === demoSteps.length - 1 && ' ' + demoClosing}
+            </p>
             <div className="demo-result" aria-live="polite">
               <strong>{compliance.overallStatus === 'BY_RIGHT' ? 'By-right permit eligible' : 'Special exception required'}</strong>
               <span>{compliance.new2026MandateCount} sound study mandate{compliance.new2026MandateCount === 1 ? '' : 's'}</span>
