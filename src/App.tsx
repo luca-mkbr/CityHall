@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Activity, ArrowRight, Building2, Check, CircleAlert, Code2, FileCode2, FlaskConical,
-  Landmark, Layers3, MapPin, Radio, Radar, RefreshCw, Search, ShieldCheck,
+  Landmark, Layers3, MapPin, Play, Radio, Radar, RefreshCw, Search, ShieldCheck,
   SlidersHorizontal, Terminal, Zap,
 } from 'lucide-react';
 import { computeOverallCompliance, evaluateGenericRules, runQaGate } from '../server/evaluator';
 import evaluatorSource from '../server/evaluator.ts?raw';
 import baseline from '../server/specs/v2.json';
 import { request, RequestError } from './api';
+import DemoRecorder from './DemoRecorder';
 import type {
   AnalyzeParcelResponse, CompileLawResponse, CompiledRuleSpec, FairfaxParcelContext,
   QaReport, Sync2026MigrationResponse,
@@ -16,6 +17,24 @@ import type {
 declare const __CITYHALL_ORDINANCE__: string;
 const bundledSpec = baseline as CompiledRuleSpec;
 const bundledQa = runQaGate(bundledSpec);
+
+const demoParcel: FairfaxParcelContext = {
+  address: 'Sample site · Chantilly, VA',
+  zone: 'I-3',
+  zoneName: 'Industrial',
+  sqFt: 80_000,
+  powerMw: 99,
+  distResidentialFt: 300,
+  distMetroFt: 6_000,
+  nearestMetroName: 'Sample station',
+};
+
+const demoSteps = [
+  { title: 'Parcel baseline', detail: 'Start with an industrial site at 80,000 sq ft and 99 MW. It clears the illustrated rules.', sqFt: 80_000, powerMw: 99 },
+  { title: 'Add one square foot', detail: 'At 80,001 sq ft, the I-3 by-right size cap is exceeded and a special exception is required.', sqFt: 80_001, powerMw: 99 },
+  { title: 'Reach 100 MW', detail: 'At 100 MW, the July 2026 sound study mandate also applies.', sqFt: 80_001, powerMw: 100 },
+  { title: 'Inspect the QA Gate', detail: 'See the boundary tests that check when each verdict changes.', sqFt: 80_001, powerMw: 100 },
+];
 const number = new Intl.NumberFormat('en-US');
 
 const parcels = [
@@ -101,8 +120,9 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState('');
   const [parcel, setParcel] = useState<AnalyzeParcelResponse>();
-  const [scenario, setScenario] = useState<FairfaxParcelContext>();
-  const [spec, setSpec] = useState(bundledSpec);
+  const [liveScenario, setLiveScenario] = useState<FairfaxParcelContext>();
+  const [demo, setDemo] = useState<{ step: number; scenario: FairfaxParcelContext }>();
+  const [liveSpec, setSpec] = useState(bundledSpec);
   const [custom, setCustom] = useState<CompileLawResponse>();
   const [sync, setSync] = useState<Sync2026MigrationResponse>();
   const [health, setHealth] = useState<Health>();
@@ -135,12 +155,13 @@ export default function App() {
     event.preventDefault();
     const submittedQuery = query.trim();
     if (!submittedQuery) return;
+    setDemo(undefined);
     setParcel(undefined);
-    setScenario(undefined);
+    setLiveScenario(undefined);
     void perform('analyze', async () => {
       const result = await request<AnalyzeParcelResponse>('analyze', { query: submittedQuery });
       setParcel(result);
-      setScenario(result.project);
+      setLiveScenario(result.project);
       setSpec((current) => JSON.stringify(current) === JSON.stringify(result.spec) ? current : result.spec);
       setLastGisFailure(undefined);
     });
@@ -170,13 +191,27 @@ export default function App() {
     });
   }
 
-  function updateScenario(field: typeof controls[number]['key'], value: number) {
-    setScenario((current) => current && { ...current, [field]: value });
+  function showDemoStep(step: number) {
+    const { sqFt, powerMw } = demoSteps[step];
+    setDemo({ step, scenario: { ...demoParcel, sqFt, powerMw } });
+    setView('Split View');
+    setTab(step === demoSteps.length - 1 ? 2 : 0);
   }
 
+  function updateScenario(field: typeof controls[number]['key'], value: number) {
+    if (demo) {
+      setDemo({ ...demo, scenario: { ...demo.scenario, [field]: value } });
+    } else {
+      setLiveScenario((current) => current && { ...current, [field]: value });
+    }
+  }
+
+  const spec = demo ? bundledSpec : liveSpec;
+  const scenario = demo?.scenario ?? liveScenario;
+  const project = demo ? demoParcel : parcel?.project;
   const verdicts = scenario ? evaluateGenericRules(spec, scenario) : [];
   const compliance = computeOverallCompliance(verdicts);
-  const adjusted = Boolean(parcel && scenario && controls.some(({ key }) => parcel.project[key] !== scenario[key]));
+  const adjusted = Boolean(project && scenario && controls.some(({ key }) => project[key] !== scenario[key]));
   const qa = sync?.spec === spec ? sync.qaReport : spec === bundledSpec ? bundledQa : runQaGate(spec);
   const busy = pending.sync || pending.analyze;
 
@@ -191,10 +226,16 @@ export default function App() {
               <div className="brand-caption">Fairfax County, VA — Permit Blindspot Radar &amp; Law-to-Spec Software Factory</div>
             </div>
           </div>
-          <button className="button verify" disabled={busy} onClick={verify}>
-            <RefreshCw size={15} className={pending.sync ? 'spin' : ''} />
-            {pending.sync ? 'Re-Verifying Ruleset…' : 'Re-Verify 2026 Ruleset (Live Gemini)'}
-          </button>
+          <div className="header-actions">
+            <button className="button demo-button" disabled={busy} onClick={() => demo ? setDemo(undefined) : showDemoStep(0)}>
+              <Play size={15} /> {demo ? 'Exit demo' : 'Run demo scenario'}
+            </button>
+            <DemoRecorder />
+            <button className="button verify" disabled={busy || Boolean(demo)} onClick={verify}>
+              <RefreshCw size={15} className={pending.sync ? 'spin' : ''} />
+              {pending.sync ? 'Re-Verifying Ruleset…' : 'Re-Verify 2026 Ruleset (Live Gemini)'}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -211,6 +252,24 @@ export default function App() {
             <small>July 2026 <span>·</span> Spec {spec.version}</small>
           </div>
         </div>
+
+        {demo && (
+          <section className="card demo-guide" aria-label="Chantilly demo scenario">
+            <div className="eyebrow"><Play size={13} /> CHANTILLY DEMO · SAMPLE INPUTS</div>
+            <div className="demo-steps" role="group" aria-label="Demo steps">
+              {demoSteps.map(({ title }, index) => (
+                <button className="button" key={title} aria-pressed={demo.step === index} onClick={() => showDemoStep(index)}>
+                  {index + 1}. {title}
+                </button>
+              ))}
+            </div>
+            <p>{demoSteps[demo.step].detail}</p>
+            <div className="demo-result" aria-live="polite">
+              <strong>{compliance.overallStatus === 'BY_RIGHT' ? 'By-right permit eligible' : 'Special exception required'}</strong>
+              <span>{compliance.new2026MandateCount} sound study mandate{compliance.new2026MandateCount === 1 ? '' : 's'}</span>
+            </div>
+          </section>
+        )}
 
         <div className="toolbar">
           <div className="view-switch" role="group" aria-label="Workspace view">
@@ -243,7 +302,7 @@ export default function App() {
                     {pending.analyze ? 'Analyzing Parcel…' : 'Analyze Parcel'} <ArrowRight size={16} />
                   </button>
                 </form>
-                <Failure error={errors.analyze} />
+                {!demo && <Failure error={errors.analyze} />}
                 <div className="examples">
                   <div className="eyebrow">FAIRFAX TEST PARCELS</div>
                   <div className="parcel-chips">
@@ -260,23 +319,24 @@ export default function App() {
               <section className="card radar-card">
                 <div className="card-header">
                   <h3><Radar size={17} /> Spatial Blindspot Radar</h3>
-                  {parcel && <span className="pill green"><Radio size={12} /> {parcel.source}</span>}
+                  {demo ? <span className="pill amber">Sample inputs</span>
+                    : parcel && <span className="pill green"><Radio size={12} /> {parcel.source}</span>}
                 </div>
                 <div className="radar-columns">
                   <div>
-                    <h4>Extracted From Your Prompt</h4>
+                    <h4>{demo ? 'Sample Project' : 'Extracted From Your Prompt'}</h4>
                     <dl>
-                      <dt>Site address</dt><dd>{parcel?.project.address ?? '—'}</dd>
-                      <dt>Building size</dt><dd>{parcel ? number.format(parcel.project.sqFt) + ' sq ft' : '—'}</dd>
-                      <dt>IT power load</dt><dd>{parcel ? number.format(parcel.project.powerMw) + ' MW' : '—'}</dd>
+                      <dt>Site address</dt><dd>{project?.address ?? '—'}</dd>
+                      <dt>Building size</dt><dd>{project ? number.format(project.sqFt) + ' sq ft' : '—'}</dd>
+                      <dt>IT power load</dt><dd>{project ? number.format(project.powerMw) + ' MW' : '—'}</dd>
                     </dl>
                   </div>
                   <div>
-                    <h4>Hidden Blindspots Uncovered via Live Fairfax GIS</h4>
+                    <h4>{demo ? 'Sample Zoning and Distances' : 'Hidden Blindspots Uncovered via Live Fairfax GIS'}</h4>
                     <dl>
-                      <dt>Zoning district</dt><dd>{parcel ? parcel.project.zone + ' · ' + parcel.project.zoneName : '—'}</dd>
-                      <dt>Nearest residential</dt><dd>{parcel ? number.format(parcel.project.distResidentialFt) + ' ft' : '—'}</dd>
-                      <dt>Nearest Metro</dt><dd>{parcel ? (parcel.project.distMetroFt / 5280).toFixed(2) + ' mi · ' + parcel.project.nearestMetroName : '—'}</dd>
+                      <dt>Zoning district</dt><dd>{project ? project.zone + ' · ' + project.zoneName : '—'}</dd>
+                      <dt>Nearest residential</dt><dd>{project ? number.format(project.distResidentialFt) + ' ft' : '—'}</dd>
+                      <dt>Nearest Metro</dt><dd>{project ? (project.distMetroFt / 5280).toFixed(2) + ' mi · ' + project.nearestMetroName : '—'}</dd>
                     </dl>
                   </div>
                 </div>
@@ -285,7 +345,7 @@ export default function App() {
               <section className="card sandbox">
                 <div className="card-header">
                   <h3><SlidersHorizontal size={17} /> Cliff-Edge Sandbox</h3>
-                  {adjusted && <button className="text-button" onClick={() => setScenario(parcel?.project)}>Reset to parcel</button>}
+                  {adjusted && <button className="text-button" onClick={() => demo ? showDemoStep(0) : setLiveScenario(parcel?.project)}>{demo ? 'Reset demo' : 'Reset to parcel'}</button>}
                 </div>
                 <p>{scenario ? 'Changes update the scorecard locally.' : 'Analyze a parcel to test threshold changes.'}</p>
                 {controls.map(({ key, label, unit, min, max, edges }) => (
@@ -312,7 +372,7 @@ export default function App() {
                       <strong>{compliance.overallStatus === 'BY_RIGHT' ? 'BY-RIGHT PERMIT ELIGIBLE' : 'SPECIAL EXCEPTION REQUIRED'}</strong>
                       <span>{compliance.new2026MandateCount} NEW 2026 MANDATE{compliance.new2026MandateCount === 1 ? '' : 'S'}</span>
                     </div>
-                    {adjusted && <p className="scenario-note">Showing sandbox results for this parcel.</p>}
+                    {adjusted && <p className="scenario-note">{demo ? 'Showing sandbox results for the sample site.' : 'Showing sandbox results for this parcel.'}</p>}
                     {verdicts.map((verdict) => (
                       <article className="rule" key={verdict.ruleId}>
                         <div className="rule-heading">
@@ -348,7 +408,7 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-                {tab !== 2 && <Failure error={errors.sync} />}
+                {!demo && tab !== 2 && <Failure error={errors.sync} />}
                 <div className="terminal-content">
                   {tab === 0 && (
                     <>
@@ -387,12 +447,12 @@ export default function App() {
                     <>
                       <div className="stage-heading">
                         <h3>Boundary QA Gate</h3>
-                        <button className="button terminal-button" onClick={verify} disabled={busy}>
+                        <button className="button terminal-button" onClick={verify} disabled={busy || Boolean(demo)}>
                           <RefreshCw size={14} className={pending.sync ? 'spin' : ''} />
                           {pending.sync ? 'Running Live Compile & QA…' : 'Re-Run Live Compile & QA'}
                         </button>
                       </div>
-                      <Failure error={errors.sync} />
+                      {!demo && <Failure error={errors.sync} />}
                       <p className="terminal-note">
                         {sync?.spec === spec ? 'Live Gemini · ' + sync.attempts + ' compilation ' + (sync.attempts === 1 ? 'attempt' : 'attempts') : spec === bundledSpec ? 'Local QA · Bundled July 2026 ruleset' : 'Local QA · Ruleset returned by the API'}
                       </p>
@@ -411,7 +471,7 @@ export default function App() {
                       <dl className="diagnostics terminal-box">
                         <dt>Express API</dt><dd>{health?.ok ? 'Connected · v' + health.specVersion : healthError ? 'Unavailable' : 'Checking…'}</dd>
                         <dt>Gemini</dt><dd>{health ? health.geminiConfigured ? 'API key configured' : 'API key missing' : 'Configuration unknown'}</dd>
-                        <dt>Fairfax GIS</dt><dd>{lastGisFailure ? 'Last lookup failed · ' + lastGisFailure : parcel ? 'Last analysis source · ' + parcel.source : 'Awaiting parcel lookup'}</dd>
+                        <dt>Fairfax GIS</dt><dd>{demo ? 'Demo uses sample inputs' : lastGisFailure ? 'Last lookup failed · ' + lastGisFailure : parcel ? 'Last analysis source · ' + parcel.source : 'Awaiting parcel lookup'}</dd>
                       </dl>
                       <Failure error={healthError} />
                       <Failure error={errors.compile ?? (errors.analyze instanceof RequestError && errors.analyze.response.stage === 'nl_extract' ? errors.analyze : undefined)} />
