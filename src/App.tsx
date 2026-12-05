@@ -308,13 +308,10 @@ export default function App() {
             </div>
           </div>
           <div className="header-actions">
-            <button className="button demo-button" disabled={busy || demoRecording} onClick={() => demo ? setDemo(undefined) : showDemoStep(0)}>
-              <Play size={15} /> {demo ? 'Exit demo' : 'Run demo scenario'}
-            </button>
             <DemoRecorder onRecordingStarted={playRecordedDemo} />
             <button className="button verify" disabled={busy || Boolean(demo)} onClick={verify}>
               <RefreshCw size={15} className={pending.sync ? 'spin' : ''} />
-              {pending.sync ? 'Re-Verifying Ruleset…' : 'Re-Verify 2026 Ruleset (Live Gemini)'}
+              {pending.sync ? 'Re-Verifying Ruleset…' : 'Re-Verify 2026 Ruleset'}
             </button>
           </div>
         </div>
@@ -335,7 +332,9 @@ export default function App() {
           <div className="ruleset">
             <span className="eyebrow"><ShieldCheck size={14} /> ACTIVE RULESET</span>
             <strong>Fairfax ZO § 4102.6.A + Va. Code § 15.2-2209.5</strong>
-            <small>July 2026 <span>·</span> Spec {spec.version}</small>
+            <small>July 2026 ruleset <span>·</span> Spec {spec.version}</small>
+            <small>Review date <span>·</span> Today ({new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'America/New_York' }).format(new Date())}, Fairfax time)</small>
+            <small>Past and future dates require a dated ruleset.</small>
           </div>
         </div>
 

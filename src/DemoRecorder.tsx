@@ -22,7 +22,7 @@ export default function DemoRecorder({ onRecordingStarted }: { onRecordingStarte
     };
   }, []);
 
-  async function start() {
+  async function start(playDemo: boolean) {
     setError('');
     if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === 'undefined') {
       setError('Screen recording requires a supported desktop browser. Open CityHall in Chrome or Edge over HTTPS or localhost.');
@@ -112,7 +112,7 @@ export default function DemoRecorder({ onRecordingStarted }: { onRecordingStarte
       stopCapture.current = stop;
       setRemaining(durationSeconds);
       setPhase('recording');
-      stopPlayback = onRecordingStarted();
+      if (playDemo) stopPlayback = onRecordingStarted();
     } catch (failure) {
       if (cleanupCapture.current) cleanupCapture.current();
       else stream?.getTracks().forEach((track) => track.stop());
@@ -131,13 +131,18 @@ export default function DemoRecorder({ onRecordingStarted }: { onRecordingStarte
     <div className="demo-recorder">
       <button type="button" className={'button record-button' + (recording ? ' recording' : '')}
         disabled={phase === 'choosing' || phase === 'saving'}
-        onClick={recording ? () => stopCapture.current?.() : start}
+        onClick={() => recording ? stopCapture.current?.() : void start(true)}
         title="Choose the CityHall tab to play and record the 90-second walkthrough">
         {recording ? <Square size={14} fill="currentColor" /> : <Circle size={14} />}
         {recording ? <>Stop recording <span className="mono">{countdown}</span></>
           : phase === 'choosing' ? 'Choose CityHall tab…'
             : phase === 'saving' ? 'Saving recording…' : 'Record demo (90s)'}
       </button>
+      {phase === 'idle' && (
+        <button type="button" className="button record-button" onClick={() => void start(false)}>
+          <Circle size={14} /> Record without auto-scroll
+        </button>
+      )}
       {file && phase === 'idle' && <a className="record-download" href={file.url} download={file.name} aria-label="Download demo recording again"><Download size={15} /></a>}
       {error && <div className="failure recording-error" role="alert">{error}</div>}
     </div>
