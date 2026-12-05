@@ -125,6 +125,17 @@ function PaneHeading({ icon, title, children }: { icon: ReactNode; title: string
   );
 }
 
+function scrollToRecordingSection(id: string) {
+  const section = document.getElementById(id);
+  if (!section) return;
+
+  const headerHeight = document.querySelector('.site-header')?.getBoundingClientRect().height ?? 0;
+  window.scrollTo({
+    top: window.scrollY + section.getBoundingClientRect().top - headerHeight - 16,
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+  });
+}
+
 export default function App() {
   const [view, setView] = useState<View>('Split View');
   const [tab, setTab] = useState(0);
@@ -153,17 +164,8 @@ export default function App() {
   useEffect(() => {
     if (!demo || recordingCue.current !== demo.step) return;
     recordingCue.current = undefined;
-    const target = document.getElementById(recordingCues[demo.step].target);
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+    scrollToRecordingSection(recordingCues[demo.step].target);
   }, [demo]);
-
-  useEffect(() => {
-    if (!demoRecording) return;
-    const field = document.getElementById('parcel-query');
-    field?.focus({ preventScroll: true });
-    document.getElementById('project-form')?.scrollIntoView({ block: 'start' });
-  }, [demoRecording]);
 
   async function perform(operation: Operation, task: () => Promise<void>) {
     setPending((current) => ({ ...current, [operation]: true }));
@@ -238,12 +240,19 @@ export default function App() {
     setDemo(undefined);
     setView('Applicant');
     setRecordedInput('');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const intro = window.setTimeout(() => {
+      document.getElementById('parcel-query')?.focus({ preventScroll: true });
+      scrollToRecordingSection('project-form');
+    }, 2000);
+    const typingStartsAt = performance.now() + 2400;
     let typed = 0;
     const typing = window.setInterval(() => {
+      if (performance.now() < typingStartsAt) return;
       typed += 1;
       setRecordedInput(recordedPrompt.slice(0, typed));
       if (typed >= recordedPrompt.length) window.clearInterval(typing);
-    }, 48);
+    }, 36);
     const submitCue = window.setTimeout(() => setSampleAnalysisPending(true), 7500);
     const timers = recordingCues.map(({ at }, step) =>
       window.setTimeout(() => {
@@ -254,6 +263,7 @@ export default function App() {
 
     return () => {
       window.clearInterval(typing);
+      window.clearTimeout(intro);
       window.clearTimeout(submitCue);
       timers.forEach((timer) => window.clearTimeout(timer));
       setRecordedInput(undefined);
@@ -282,7 +292,7 @@ export default function App() {
 
   return (
     <>
-      <header className="site-header">
+      <header className={'site-header' + (demoRecording ? ' recording-header' : '')}>
         <div className="header-inner">
           <div className="brand">
             <span className="brand-icon"><Landmark size={25} strokeWidth={1.8} /></span>
