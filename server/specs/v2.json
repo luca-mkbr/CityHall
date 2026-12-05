@@ -1,0 +1,169 @@
+{
+  "version": "2026.07",
+  "effectiveDate": "2026-07-01",
+  "statuteCitation": "Fairfax County ZO § 4102.6.A + Va. Code § 15.2-2209.5 (HB 153 / SB 94)",
+  "rules": [
+    {
+      "id": "fairfax-gfa-industrial",
+      "title": "Industrial By-Right GFA Cap (I-2, I-3, I-4)",
+      "citation": "Fairfax County ZO § 4102.6.A(2)",
+      "isNew2026": false,
+      "when": {
+        "field": "zone",
+        "op": "in",
+        "value": ["I-2", "I-3", "I-4"]
+      },
+      "checks": [
+        {
+          "field": "sqFt",
+          "op": "lte",
+          "threshold": 80000
+        }
+      ],
+      "failStatus": "SPECIAL_EXCEPTION",
+      "actualTemplate": "{{sqFt}} sq ft (Zone {{zone}})",
+      "thresholdLabel": "<= 80,000 sq ft by-right",
+      "passExplanation": "Gross floor area is within the 80,000 sq ft by-right limit for I-2, I-3, and I-4 industrial districts.",
+      "failExplanation": "Exceeds the 80,000 sq ft by-right cap in I-2, I-3, and I-4 districts; requires Board of Supervisors Special Exception approval."
+    },
+    {
+      "id": "fairfax-gfa-commercial",
+      "title": "Office District By-Right GFA Cap (C-3, C-4)",
+      "citation": "Fairfax County ZO § 4102.6.A(3)",
+      "isNew2026": false,
+      "when": {
+        "field": "zone",
+        "op": "in",
+        "value": ["C-3", "C-4"]
+      },
+      "checks": [
+        {
+          "field": "sqFt",
+          "op": "lte",
+          "threshold": 40000
+        }
+      ],
+      "failStatus": "SPECIAL_EXCEPTION",
+      "actualTemplate": "{{sqFt}} sq ft (Zone {{zone}})",
+      "thresholdLabel": "<= 40,000 sq ft by-right",
+      "passExplanation": "Gross floor area is within the 40,000 sq ft by-right limit for C-3 and C-4 office districts.",
+      "failExplanation": "Exceeds the 40,000 sq ft by-right cap in C-3 and C-4 office districts; requires Special Exception approval."
+    },
+    {
+      "id": "fairfax-residential-setback",
+      "title": "Residential District Building Setback",
+      "citation": "Fairfax County ZO § 4102.6.A(4)",
+      "isNew2026": false,
+      "checks": [
+        {
+          "field": "distResidentialFt",
+          "op": "gte",
+          "threshold": 200
+        }
+      ],
+      "failStatus": "SPECIAL_EXCEPTION",
+      "actualTemplate": "{{distResidentialFt}} ft",
+      "thresholdLabel": ">= 200 ft from residential zone",
+      "passExplanation": "Site maintains at least 200 ft separation from the nearest residential zoning district.",
+      "failExplanation": "Less than 200 ft from a residential zoning district; requires Special Exception approval."
+    },
+    {
+      "id": "fairfax-metro-buffer",
+      "title": "One-Mile Metrorail Station Buffer",
+      "citation": "Fairfax County ZO § 4102.6.A(5)",
+      "isNew2026": false,
+      "checks": [
+        {
+          "field": "distMetroFt",
+          "op": "gte",
+          "threshold": 5280
+        }
+      ],
+      "failStatus": "SPECIAL_EXCEPTION",
+      "actualTemplate": "{{distMetroFt}} ft ({{nearestMetroName}})",
+      "thresholdLabel": ">= 5,280 ft (1 mile) from Metrorail",
+      "passExplanation": "Site is at least 1 mile (5,280 ft) from the nearest Metrorail station.",
+      "failExplanation": "Located within 1 mile (5,280 ft) of a Metrorail station; requires Special Exception review."
+    },
+    {
+      "id": "va-heuf-sound-study-2026",
+      "title": "High Energy Use Facility (100+ MW) Sound Study",
+      "citation": "Va. Code § 15.2-2209.5 (HB 153 / SB 94, eff. July 1, 2026)",
+      "isNew2026": true,
+      "checks": [
+        {
+          "field": "powerMw",
+          "op": "lt",
+          "threshold": 100
+        }
+      ],
+      "failStatus": "NEW_2026_MANDATE",
+      "actualTemplate": "{{powerMw}} MW",
+      "thresholdLabel": "< 100 MW (100+ MW triggers sound study)",
+      "passExplanation": "Anticipated IT power load is below 100 MW; the July 2026 HEUF sound profile study mandate is not triggered.",
+      "failExplanation": "Facility anticipates >= 100 MW: Va. Code § 15.2-2209.5 mandates a pre-approval sound profile study assessing residential units and schools within 500 ft."
+    }
+  ],
+  "qaTests": [
+    {
+      "name": "I-3 GFA at 80,000 sq ft passes by-right",
+      "mockInputs": { "zone": "I-3", "sqFt": 80000, "distResidentialFt": 300, "distMetroFt": 6000, "powerMw": 50 },
+      "targetRuleId": "fairfax-gfa-industrial",
+      "expectedStatus": "PASS"
+    },
+    {
+      "name": "I-3 GFA at 80,001 sq ft requires Special Exception",
+      "mockInputs": { "zone": "I-3", "sqFt": 80001, "distResidentialFt": 300, "distMetroFt": 6000, "powerMw": 50 },
+      "targetRuleId": "fairfax-gfa-industrial",
+      "expectedStatus": "SPECIAL_EXCEPTION"
+    },
+    {
+      "name": "C-4 GFA at 40,000 sq ft passes by-right",
+      "mockInputs": { "zone": "C-4", "sqFt": 40000, "distResidentialFt": 300, "distMetroFt": 6000, "powerMw": 50 },
+      "targetRuleId": "fairfax-gfa-commercial",
+      "expectedStatus": "PASS"
+    },
+    {
+      "name": "C-4 GFA at 40,001 sq ft requires Special Exception",
+      "mockInputs": { "zone": "C-4", "sqFt": 40001, "distResidentialFt": 300, "distMetroFt": 6000, "powerMw": 50 },
+      "targetRuleId": "fairfax-gfa-commercial",
+      "expectedStatus": "SPECIAL_EXCEPTION"
+    },
+    {
+      "name": "Residential setback at 199 ft requires Special Exception",
+      "mockInputs": { "zone": "I-5", "sqFt": 100000, "distResidentialFt": 199, "distMetroFt": 6000, "powerMw": 50 },
+      "targetRuleId": "fairfax-residential-setback",
+      "expectedStatus": "SPECIAL_EXCEPTION"
+    },
+    {
+      "name": "Residential setback at 200 ft passes by-right",
+      "mockInputs": { "zone": "I-5", "sqFt": 100000, "distResidentialFt": 200, "distMetroFt": 6000, "powerMw": 50 },
+      "targetRuleId": "fairfax-residential-setback",
+      "expectedStatus": "PASS"
+    },
+    {
+      "name": "Metrorail buffer at 5,279 ft requires Special Exception",
+      "mockInputs": { "zone": "I-5", "sqFt": 100000, "distResidentialFt": 300, "distMetroFt": 5279, "nearestMetroName": "SPRING HILL", "powerMw": 50 },
+      "targetRuleId": "fairfax-metro-buffer",
+      "expectedStatus": "SPECIAL_EXCEPTION"
+    },
+    {
+      "name": "Metrorail buffer at 5,280 ft passes by-right",
+      "mockInputs": { "zone": "I-5", "sqFt": 100000, "distResidentialFt": 300, "distMetroFt": 5280, "nearestMetroName": "SPRING HILL", "powerMw": 50 },
+      "targetRuleId": "fairfax-metro-buffer",
+      "expectedStatus": "PASS"
+    },
+    {
+      "name": "HEUF power load at 99 MW passes without 2026 sound mandate",
+      "mockInputs": { "zone": "I-5", "sqFt": 100000, "distResidentialFt": 300, "distMetroFt": 6000, "powerMw": 99 },
+      "targetRuleId": "va-heuf-sound-study-2026",
+      "expectedStatus": "PASS"
+    },
+    {
+      "name": "HEUF power load at 100 MW triggers NEW_2026_MANDATE",
+      "mockInputs": { "zone": "I-5", "sqFt": 100000, "distResidentialFt": 300, "distMetroFt": 6000, "powerMw": 100 },
+      "targetRuleId": "va-heuf-sound-study-2026",
+      "expectedStatus": "NEW_2026_MANDATE"
+    }
+  ]
+}
